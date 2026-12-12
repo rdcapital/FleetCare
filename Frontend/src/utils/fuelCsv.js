@@ -43,19 +43,52 @@ function normalizeHeader(value) {
 
 function parseDate(value) {
   const input = value.trim()
-  let date
+  const toIsoDate = (year, month, day) => {
+    const date = new Date(Date.UTC(year, month - 1, day))
+    if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null
+    return date.toISOString().slice(0, 10)
+  }
   const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(input)
-  const us = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(input)
-  if (iso) date = new Date(Date.UTC(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3])))
-  else if (us) date = new Date(Date.UTC(Number(us[3]), Number(us[1]) - 1, Number(us[2])))
-  else return null
+  if (iso) return toIsoDate(Number(iso[1]), Number(iso[2]), Number(iso[3]))
+  const isoDateTime = /^(\d{4})-(\d{2})-(\d{2})[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?$/i.exec(input)
+  if (isoDateTime) return toIsoDate(Number(isoDateTime[1]), Number(isoDateTime[2]), Number(isoDateTime[3]))
 
-  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== (
-    iso
-      ? `${iso[1]}-${String(iso[2]).padStart(2, '0')}-${String(iso[3]).padStart(2, '0')}`
-      : `${us[3]}-${String(us[1]).padStart(2, '0')}-${String(us[2]).padStart(2, '0')}`
-  )) return null
-  return date.toISOString().slice(0, 10)
+  const compact = /^(\d{4})(\d{2})(\d{2})$/.exec(input)
+  if (compact) return toIsoDate(Number(compact[1]), Number(compact[2]), Number(compact[3]))
+
+  const numeric = /^(\d{1,4})[./-](\d{1,2})[./-](\d{1,4})$/.exec(input)
+  if (numeric) {
+    const first = Number(numeric[1])
+    const second = Number(numeric[2])
+    const third = Number(numeric[3])
+    if (numeric[1].length === 4) return toIsoDate(first, second, third)
+    if (numeric[3].length !== 4) return null
+    if (first > 12) return toIsoDate(third, second, first)
+    if (second > 12) return toIsoDate(third, first, second)
+    return toIsoDate(third, first, second)
+  }
+
+  const monthNames = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
+  const monthFirst = /^([a-z]+)[\s,./-]+(\d{1,2})[\s,./-]+(\d{4})$/i.exec(input)
+  const dayFirst = /^(\d{1,2})[\s,./-]+([a-z]+)[\s,./-]+(\d{4})$/i.exec(input)
+  if (monthFirst || dayFirst) {
+    const monthName = (monthFirst ? monthFirst[1] : dayFirst[2]).toLowerCase()
+    const month = monthNames.findIndex((name) => name === monthName || name.slice(0, 3) === monthName) + 1
+    const day = Number(monthFirst ? monthFirst[2] : dayFirst[1])
+    const year = Number(monthFirst ? monthFirst[3] : dayFirst[3])
+    return month ? toIsoDate(year, month, day) : null
+  }
+
+  const excelSerial = /^(\d{5,7})(?:\.\d+)?$/.exec(input)
+  if (excelSerial) {
+    const serial = Number(input)
+    if (serial < 1 || serial > 2958465) return null
+    const excelEpoch = Date.UTC(1899, 11, serial < 60 ? 31 : 30)
+    const date = new Date(excelEpoch + Math.floor(serial) * 86400000)
+    return date.getUTCFullYear() >= 1900 ? date.toISOString().slice(0, 10) : null
+  }
+
+  return null
 }
 
 function findHeader(headers, names) {
@@ -97,7 +130,7 @@ export function parseFuelCsv(text, vehicles, existingRecords) {
     if (!vehicle) return { rowNumber, error: `Vehicle "${registrationNumber || '(blank)'}" is not in your FleetCare list.` }
 
     const date = parseDate(value('date'))
-    if (!date) return { rowNumber, error: 'Date must be a real date in YYYY-MM-DD or MM/DD/YYYY format.' }
+    if (!date) return { rowNumber, error: 'Enter a valid date, such as YYYY-MM-DD, DD/MM/YYYY, Jan 31, 2026, or an Excel date serial.' }
     if (!value('odometer')) return { rowNumber, error: 'Odometer is required.' }
     if (!value('litres')) return { rowNumber, error: 'Litres is required.' }
     if (!value('amount')) return { rowNumber, error: 'Amount is required.' }

@@ -22,6 +22,35 @@ test('parses valid fuel CSV rows and quoted commas', () => {
   })
 })
 
+test('normalizes common date formats and Excel date serials', () => {
+  const dates = [
+    ['2026-01-31', '2026-01-31'],
+    ['31/01/2026', '2026-01-31'],
+    ['1.31.2026', '2026-01-31'],
+    ['Jan 31, 2026', '2026-01-31'],
+    ['31 January 2026', '2026-01-31'],
+    ['31-Jan-2026', '2026-01-31'],
+    ['45292', '2024-01-01'],
+    ['03/04/2026', '2026-03-04'],
+    ['2026-01-31T23:59:59Z', '2026-01-31'],
+    ['2026-01-31 23:59:59', '2026-01-31'],
+  ]
+  for (const [inputDate, expectedDate] of dates) {
+    const [row] = parseFuelCsv(
+      `registrationNumber,date,odometer,litres,amount\nGH-1234-24,"${inputDate}",1000,30,450`,
+      vehicles,
+      [],
+    )
+    assert.equal(row.record?.date, expectedDate, `date input: ${inputDate}`)
+  }
+  const [yearOnly] = parseFuelCsv(
+    'registrationNumber,date,odometer,litres,amount\nGH-1234-24,2026,1000,30,450',
+    vehicles,
+    [],
+  )
+  assert.match(yearOnly.error, /valid date/)
+})
+
 test('returns row errors for unknown vehicles, invalid dates, and duplicate records', () => {
   const rows = parseFuelCsv(
     'registrationNumber,date,odometer,litres,amount\nUNKNOWN,2026-01-01,1000,30,450\nGH-1234-24,2026-02-30,1100,30,450\nGH-1234-24,2026-01-01,1000,30,450\nGH-1234-24,2026-01-01,1000,30,450\n',
@@ -29,7 +58,7 @@ test('returns row errors for unknown vehicles, invalid dates, and duplicate reco
     [],
   )
   assert.match(rows[0].error, /not in your FleetCare list/)
-  assert.match(rows[1].error, /real date/)
+  assert.match(rows[1].error, /valid date/)
   assert.equal(rows[2].error, undefined)
   assert.match(rows[3].error, /repeated in this file/)
 })

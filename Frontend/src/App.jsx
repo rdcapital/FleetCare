@@ -441,7 +441,7 @@ function FuelCsvImport({ vehicles, existingRecords, onComplete }) {
 
   return <section className="panel fuel-import">
     <div className="panel-heading"><div><div className="panel-kicker">BRING YOUR RECORDS</div><h2>Import fuel from a spreadsheet</h2></div><Upload size={18} className="muted-icon" /></div>
-    <p className="fuel-import-copy">Use the Fuel template above. Fill it in with your vehicle registration, date, odometer, litres, and amount. Match registration numbers to vehicles already in FleetCare.</p>
+    <p className="fuel-import-copy">Use the Fuel template above. Fill it in with your vehicle registration, date, odometer, litres, and amount. Common date formats are accepted; ambiguous numeric dates are read month-first. Match registration numbers to vehicles already in FleetCare.</p>
     <div className="fuel-import-controls"><input ref={inputRef} className="sr-only" type="file" accept=".csv,text/csv" onChange={selectFile} /><button className="button button-outline" onClick={() => inputRef.current?.click()} disabled={busy || !vehicles.length}><Upload size={15} /> Choose CSV file</button>{!vehicles.length && <span>Add a vehicle before importing fuel records.</span>}{rows.length > 0 && <span>{validRows.length} ready · {invalidRows.length} need fixing</span>}</div>
     {error && <div className="form-error fuel-import-message" role="alert">{error}</div>}
     {status && <div className={`fuel-import-message ${invalidRows.length ? 'form-error' : 'import-success'}`} role="status">{status}</div>}
